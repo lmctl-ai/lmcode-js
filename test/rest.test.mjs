@@ -4,7 +4,18 @@ import { PassThrough } from 'node:stream';
 import { readFileSync } from 'node:fs';
 import { createRegistry } from '../src/std/index.mjs';
 import { VmObject } from '../src/core/values.mjs';
-import { registerRest, RouteTable, parseRoute, percentDecode, RestController } from '../src/rest/index.mjs';
+import {
+  registerRest,
+  RouteTable,
+  parseRoute,
+  percentDecode,
+  RestController,
+  HANDLER_INTERFACE,
+  REST_GET_INTERFACE,
+  REST_POST_INTERFACE,
+  CLI_COMMAND_INTERFACE,
+  CLI_OPTION_INTERFACE,
+} from '../src/rest/index.mjs';
 import { parseHead, bodyLength, encodeResponse, takeRequest } from '../src/rest/http.mjs';
 import { replay, suite, serveInMemory, serveProcess, newController, requestBytes, parseResponses } from '../conformance/rest-run.mjs';
 
@@ -110,18 +121,42 @@ test('http: response encoding', () => {
 });
 
 // ---- unit: registration and exchange rules ------------------------------------------------------------------
-test('registration: exactly the 18 declared signatures, absent from the default registry', () => {
+test('registration: all 20 declared signatures are in the default registry and bare registerRest', () => {
   const declared = [
     ...Object.entries(schema.functions).flatMap(([n, ds]) => ds.map((d) => `fn ${n}(${d.params.join(', ')}) -> ${d.returns}`)),
     ...Object.entries(schema.types).flatMap(([t, def]) => Object.entries(def.methods).flatMap(([n, ds]) => ds.map((d) => `method ${t}.${n}(${d.params.join(', ')}) -> ${d.returns}`))),
   ].sort();
-  assert.equal(declared.length, 18);
+  assert.equal(declared.length, 20);
   const plain = createRegistry();
-  assert.equal(plain.signatures().length, 206, 'default catalog is unchanged');
-  assert.ok(!plain.signatures().some((s) => s.includes('rest_')));
+  assert.equal(plain.signatures().length, 226);
+  assert.deepEqual(plain.signatures().filter((s) => /rest_|RestExchange/.test(s)), declared);
   registerRest(plain);
   assert.deepEqual(plain.signatures().filter((s) => /rest_|RestExchange/.test(s)), declared);
-  assert.equal(plain.signatures().length, 224);
+  assert.equal(plain.signatures().length, 226);
+});
+
+test('annotated std interfaces and colon params auto-register routes and support stateless CLI', () => {
+  const colon = parseRoute('GET', '/users/:id/files/:path...');
+  assert.equal(colon.segments.length, 4);
+  assert.equal(colon.segments[1].kind, 'param');
+  assert.equal(colon.segments[1].name, 'id');
+  assert.equal(colon.segments[3].kind, 'rest');
+  assert.equal(colon.segments[3].name, 'path');
+
+  const c = controllerWith(fakeProgram(
+    ['/items/:id', REST_GET_INTERFACE, 'get_item'],
+    ['/items', REST_POST_INTERFACE, 'post_item'],
+    ['DELETE /items/:id', HANDLER_INTERFACE, 'del_item'],
+    ['status', CLI_COMMAND_INTERFACE, 'cmd_status'],
+    ['--verbose', CLI_OPTION_INTERFACE, 'opt_verbose'],
+  ));
+  c.config('prefix', '/api');
+  c.serve();
+  assert.equal(c.serving, true);
+  assert.equal(c.table.match('GET', '/api/items/42').params.id, '42');
+  assert.ok(c.table.match('POST', '/api/items').route);
+  assert.ok(c.table.match('DELETE', '/api/items/42').route);
+  assert.ok(c.table.match('GET', '/api/status').route);
 });
 
 test('takeRequest: incremental framing, fatal errors and pipelined remainders', () => {
@@ -260,4 +295,24 @@ test('stdio: rest_stop() before rest_serve() means the body ends without reading
 
 test('stdio: requestBytes composes valid HTTP for every stream scenario (self-check of the harness)', () => {
   for (const s of suite.stream) assert.ok(takeRequest(requestBytes(s), 1 << 20).request, s.name);
+});
+
+test('stdio: annotated REST interfaces, colon params, and rest_cli dispatch against app.dslb', async () => {
+  const { rest, program } = newController({ input: new PassThrough(), output: new PassThrough() });
+  program.run({});
+  const rItem = rest.dispatch({ method: 'GET', target: '/items/42/detail', headers: [], body: Buffer.alloc(0) });
+  assert.equal(rItem.status, 200);
+  assert.equal(rItem.body.toString(), 'item:42');
+  const rAget = rest.dispatch({ method: 'GET', target: '/annotated/get/world', headers: [], body: Buffer.alloc(0) });
+  assert.equal(rAget.status, 200);
+  assert.equal(rAget.body.toString(), 'annotated-get:world');
+  const rApost = rest.dispatch({ method: 'POST', target: '/annotated/post', headers: [], body: Buffer.from('hello') });
+  assert.equal(rApost.status, 201);
+  assert.equal(rApost.body.toString(), 'annotated-post:hello');
+  const rAhand = rest.dispatch({ method: 'GET', target: '/annotated/handler/ping', headers: [], body: Buffer.alloc(0) });
+  assert.equal(rAhand.status, 200);
+  assert.equal(rAhand.body.toString(), 'annotated-handler:GET:ping');
+  const rCli = rest.dispatch({ method: 'POST', target: '/cli-run', headers: [], body: Buffer.from('--format=json scan -- item1') });
+  assert.equal(rCli.status, 200);
+  assert.equal(rCli.body.toString(), 'cli:scan:json:item1');
 });

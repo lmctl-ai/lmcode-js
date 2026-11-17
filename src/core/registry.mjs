@@ -30,7 +30,7 @@ export class Registry {
     const parsed = parseSignature(signature);
     if (parsed.kind !== 'fn') throw new TypeError(`expected function signature: ${signature}`);
     if (typeof callback !== 'function') throw new TypeError(`registry: function '${parsed.name}' callback is empty`);
-    if (this.functions.has(signature)) throw new TypeError(`registry: function '${parsed.name}${signature.slice(2 + parsed.name.length)}' is registered twice`);
+    if (this.functions.has(signature) && !options.allowOverride) throw new TypeError(`registry: function '${parsed.name}${signature.slice(2 + parsed.name.length)}' is registered twice`);
     const dryCallback = options.dry ?? options.dryCallback ?? null;
     if (dryCallback !== null && typeof dryCallback !== 'function') throw new TypeError(`registry: dry function '${parsed.name}' callback is empty`);
     this.functions.set(signature, { ...parsed, callback, dryCallback, options: { ...options, enumTypes: this.enumTypes } });
@@ -40,7 +40,7 @@ export class Registry {
     const parsed = parseSignature(signature);
     if (parsed.kind !== 'method') throw new TypeError(`expected method signature: ${signature}`);
     if (typeof callback !== 'function') throw new TypeError(`registry: method '${parsed.type}.${parsed.name}' callback is empty`);
-    if (this.methods.has(signature)) throw new TypeError(`registry: method '${parsed.type}.${parsed.name}' is registered twice`);
+    if (this.methods.has(signature) && !options.allowOverride) throw new TypeError(`registry: method '${parsed.type}.${parsed.name}' is registered twice`);
     const dryCallback = options.dry ?? options.dryCallback ?? null;
     if (dryCallback !== null && typeof dryCallback !== 'function') throw new TypeError(`registry: dry method '${parsed.type}.${parsed.name}' callback is empty`);
     this.methods.set(signature, { ...parsed, callback, dryCallback, options: { ...options, enumTypes: this.enumTypes } });

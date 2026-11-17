@@ -34,15 +34,16 @@ export function parseRoute(method, path) {
     const last = index === raw.length - 1;
     if (text === '' && !last) invalid("empty segment ('//')");
     const placeholder = /^\{(.*?)(\.\.\.)?\}$/.exec(text);
-    if (!placeholder) {
+    const colon = !placeholder && text.startsWith(':') ? /^:(.*?)(\.\.\.)?$/.exec(text) : null;
+    if (!placeholder && !colon) {
       if (/[{}]/.test(text)) invalid(`malformed placeholder in segment '${text}'`);
       return { kind: 'literal', value: text };
     }
-    const [, name, rest] = placeholder;
+    const [, name, rest] = placeholder ?? colon;
     if (!NAME.test(name)) invalid(`invalid parameter name '${name}'`);
     if (names.has(name)) invalid(`duplicate parameter '${name}'`);
     names.add(name);
-    if (rest && !last) invalid(`'{${name}...}' must be the last segment`);
+    if (rest && !last) invalid(placeholder ? `'{${name}...}' must be the last segment` : `':${name}...' must be the last segment`);
     return { kind: rest ? 'rest' : 'param', name };
   });
   const shape = segments.map((s) => (s.kind === 'literal' ? `L${s.value}` : s.kind === 'param' ? 'P' : 'R')).join('/');

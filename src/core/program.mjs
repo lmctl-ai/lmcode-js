@@ -148,6 +148,7 @@ export class Program {
     return found;
   }
   run(context = {}) {
+    if (!context?.dry && this.registry.beforeBodyRun) this.registry.beforeBodyRun(this, context);
     const generation = this.registry.beginRun();
     try { return execute(this, this, context, [], false); }
     finally { this.registry.endRun(generation); }
@@ -159,5 +160,19 @@ export class Program {
     const generation = this.registry.beginRun();
     try { return execute(this, item.region, context, args, item.returns !== 'void'); }
     finally { this.registry.endRun(generation); }
+  }
+  callIsolated(entry, context = {}, args = []) {
+    const item = typeof entry === 'number' ? this.entries[entry] : this.entries.find((e) => e.name === entry);
+    if (!item) throw new LmcodeError('RUN_HOST', typeof entry === 'number' ? `call entry index ${entry} out of range (${this.entries.length} entries)` : `call entry '${entry}' not found`);
+    if (args.length !== item.params.length) throw new LmcodeError('RUN_HOST', `call entry '${item.name}' expects ${item.params.length} argument(s); found ${args.length}`);
+    const prevGen = this.registry.runGeneration;
+    const prevActive = this.registry.runActive;
+    const nextGen = ++this.registry.runGeneration;
+    this.registry.runActive = true;
+    try { return execute(this, item.region, context, args, item.returns !== 'void'); }
+    finally {
+      if (this.registry.runGeneration === nextGen) this.registry.runGeneration = prevGen;
+      this.registry.runActive = prevActive;
+    }
   }
 }

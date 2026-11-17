@@ -24,14 +24,17 @@ function frameValue(result) {
   return JSON.parse(lines.at(-2));
 }
 function signatures(schemaValue) {
-  const values = [];
-  for (const [name, overloads] of Object.entries(schemaValue.functions ?? {})) for (const overload of overloads) {
-    values.push(`fn ${name}(${overload.params.join(', ')}) -> ${overload.returns}`);
+  const stdSchema = JSON.parse(readFileSync(path.join(root, 'std', 'lmcode-std.schema.json'), 'utf8'));
+  const values = new Set();
+  for (const s of [stdSchema, schemaValue]) {
+    for (const [name, overloads] of Object.entries(s.functions ?? {})) for (const overload of overloads) {
+      values.add(`fn ${name}(${overload.params.join(', ')}) -> ${overload.returns}`);
+    }
+    for (const [type, definition] of Object.entries(s.types ?? {})) for (const [name, overloads] of Object.entries(definition.methods ?? {})) for (const overload of overloads) {
+      values.add(`method ${type}.${name}(${overload.params.join(', ')}) -> ${overload.returns}`);
+    }
   }
-  for (const [type, definition] of Object.entries(schemaValue.types ?? {})) for (const [name, overloads] of Object.entries(definition.methods ?? {})) for (const overload of overloads) {
-    values.push(`method ${type}.${name}(${overload.params.join(', ')}) -> ${overload.returns}`);
-  }
-  return `${values.sort().join('\n')}\n`;
+  return `${[...values].sort().join('\n')}\n`;
 }
 function verifyProtocol() {
   let result = command(['--version']);

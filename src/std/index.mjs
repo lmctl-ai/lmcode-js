@@ -10,6 +10,7 @@ import { registerMath } from './math.mjs';
 import { registerCollections } from './collections.mjs';
 import { registerFile } from './file.mjs';
 import { registerJson } from './json.mjs';
+import { registerRest } from '../rest/controller.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const schema = JSON.parse(readFileSync(path.join(root, 'std/lmcode-std.schema.json'), 'utf8'));
@@ -23,6 +24,7 @@ export function registerStandard(registry) {
   registerFile(registry);
   registerJson(registry);
   registerReturn(registry);
+  registerRest(registry);
   registry.stdRegistered = true;
   const expected = Object.entries(schema.functions).reduce((n, [, overloads]) => n + overloads.length, 0)
     + Object.values(schema.types).reduce((n, type) => n + Object.values(type.methods).reduce((m, overloads) => m + overloads.length, 0), 0);
