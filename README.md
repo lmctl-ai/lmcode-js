@@ -1,5 +1,7 @@
 # lmcode-js
 
+Documentation: [Quick reference](https://www.lmctl.com/tools/lmcode-js/) | [LLM skill](https://www.lmctl.com/tools/lmcode-js/skill.html) | [Guide](https://www.lmctl.com/tools/lmcode-js/guide.html) | [Reference](https://www.lmctl.com/tools/lmcode-js/reference.html)
+
 Pure ESM JavaScript runtime for lmcode bytecode v6. It runs on Node.js LTS without a native build or runtime dependencies.
 
 The runtime includes the loader, strict bytecode verifier, synchronous VM, host registry, result sink, invocation manifest support, dry callbacks, and the canonical standard catalog. Integers stay exact as signed 64-bit `BigInt`; floats are JavaScript `number`. VM strings are byte strings represented as latin-1 code units, so a VM string's `.length` is its byte length.
