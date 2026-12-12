@@ -4,6 +4,14 @@
 
 Start with `durable-memory/index.md` for design notes and history.
 
+## Relationships
+
+```repo-map
+repo: lmctl-ai/lmcode-js
+depends_on: lmctl-ai/lmcode, lmctl-ai/lmcode-cpp
+dependents: lmctlhq/lmterm
+```
+
 ## Build and test
 
 - No install or build step. Entry point: `src/index.mjs`.
